@@ -1,6 +1,12 @@
 from scripts import delta_portfolio_to_funding_sheet as exporter
 
 
+def test_3b32_public_accounts_have_separate_destinations() -> None:
+    assert exporter.EXCHANGE_TO_HEADER['hyperliquid:hl-3b32'] == 'HL-3b32'
+    assert exporter.EXCHANGE_TO_HEADER['lighter-rh:lighter-rh-3b32'] == 'Lighter-RH-3b32'
+    assert len(set(exporter.EXCHANGE_TO_HEADER.values())) == len(exporter.EXCHANGE_TO_HEADER)
+
+
 def test_new_perps_accounts_map_to_existing_dedicated_columns() -> None:
     assert exporter.EXCHANGE_TO_HEADER['qfex:main'] == 'QFEX'
     assert 'qfex:main' not in exporter.IGNORED_EXCHANGES
