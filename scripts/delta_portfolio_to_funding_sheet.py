@@ -38,6 +38,7 @@ EXCHANGE_TO_HEADER = {
     "bingx:bingx-1": "BingX",
     "bitget:bitget-1": "Bitget",
     "extended:extended-44c3": "Extended",
+    "extended:extended-422007": "Extended-422007",
     "hyperliquid:hl-3c3b": "HL",
     "hyperliquid:hl-e48b": "HL-48b",
     "hyperliquid:hl-3b32": "HL-3b32",
