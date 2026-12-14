@@ -1,6 +1,11 @@
 from scripts import delta_portfolio_to_funding_sheet as exporter
 
 
+def test_rh_7094_has_unique_destination() -> None:
+    assert exporter.EXCHANGE_TO_HEADER['lighter-rh:lighter-rh-7094'] == 'Lighter-RH-7094'
+    assert len(set(exporter.EXCHANGE_TO_HEADER.values())) == len(exporter.EXCHANGE_TO_HEADER)
+
+
 def test_extended_422007_has_dedicated_destination() -> None:
     assert exporter.EXCHANGE_TO_HEADER['extended:extended-422007'] == 'Extended-422007'
     assert exporter.EXCHANGE_TO_HEADER['extended:extended-44c3'] == 'Extended'

@@ -43,6 +43,7 @@ EXCHANGE_TO_HEADER = {
     "hyperliquid:hl-e48b": "HL-48b",
     "hyperliquid:hl-3b32": "HL-3b32",
     "lighter-rh:lighter-rh-3b32": "Lighter-RH-3b32",
+    "lighter-rh:lighter-rh-7094": "Lighter-RH-7094",
     "variational:var-3c3b": "Var-3c3b",
     "gate": "Gate",
     "lighter:lighter-3c3b": "Lighter",
