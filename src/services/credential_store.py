@@ -41,8 +41,8 @@ class CredentialStore:
         # Hyperliquid DEX namespaces (for example xyz, cash, km, flx, io)
         # are optional because the public/default perp namespace needs none.
         "hyperliquid": ("dex",),
-        "lighter": ("read_only_token",),
-        "lighter-rh": ("read_only_token",),
+        "lighter": ("read_only_token", "history_auth_mode", "history_signer_file", "history_api_key_index"),
+        "lighter-rh": ("read_only_token", "history_auth_mode", "history_signer_file", "history_api_key_index"),
     }
     PROFILE_SEPARATOR = ":"
 
@@ -293,6 +293,8 @@ class CredentialStore:
                 os.unlink(temporary_path)
 
     def _display_value(self, key: str, value: str) -> str:
+        if key == "history_signer_file":
+            return "[protected file]"
         if key == "dex":
             return value
         return self._mask_value(value)

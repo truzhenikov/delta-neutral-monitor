@@ -13,6 +13,11 @@ from decimal import Decimal, localcontext
 from typing import Any, Awaitable, Callable
 
 from src.services.credential_store import CredentialStore
+from src.services.lighter_history_auth import (
+    LighterCredentialError,
+    create_history_auth_token,
+    load_signer_credentials,
+)
 
 MAX_REQUESTS = 256
 ORIGINS = {'https://mainnet.zklighter.elliot.ai': 'USDC', 'https://api.rh.lighter.xyz': 'USDG'}
@@ -20,10 +25,6 @@ _TOKEN = re.compile(r'ro:([0-9]+):(single|all):([0-9]+):[0-9a-fA-F]+')
 _DECIMAL = re.compile(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)')
 _CURRENCY_FIELDS = ('currency', 'asset', 'quote_currency', 'settlement_currency')
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
-
-
-class LighterCredentialError(ValueError):
-    """A safe, actionable error that never includes credential values."""
 
 
 def validate_history_token(account_index: Any, token: Any, now: datetime) -> int:
@@ -111,6 +112,7 @@ async def fetch_lighter_funding(
     if effective_now.utcoffset() is None:
         raise ValueError('invalid Lighter clock')
     accounts: dict[int, str] = {}
+    prepared = []
     for ref in refs:
         venue = ref.split(':', 1)[0]
         expected = {'lighter': 'https://mainnet.zklighter.elliot.ai', 'lighter-rh': 'https://api.rh.lighter.xyz'}
@@ -118,8 +120,21 @@ async def fetch_lighter_funding(
             raise ValueError('Lighter deployment does not match credential profile')
         credentials = store.get_exchange_credentials(ref)
         token = credentials.get('read_only_token')
-        index = validate_history_token(credentials.get('account_index'), token, effective_now)
-        assert isinstance(token, str)  # validated above, keep credentials out of diagnostics
+        if token:
+            index = validate_history_token(credentials.get('account_index'), token, effective_now)
+        elif credentials.get('history_auth_mode') == 'sdk_signer':
+            data = load_signer_credentials(credentials, base)
+            index = data['account_index']
+        else:
+            index = validate_history_token(credentials.get('account_index'), token, effective_now)
+        prepared.append((index, token, credentials))
+
+    # Validate every profile before any SDK/native or application network I/O.
+    for index, token, credentials in prepared:
+        if index in accounts:
+            continue
+        if not token:
+            token = await create_history_auth_token(credentials, base, now=effective_now)
         accounts.setdefault(index, token)
 
     requests = 0
@@ -131,7 +146,11 @@ async def fetch_lighter_funding(
         if requests:
             await sleep(0.51)
         requests += 1
-        return await request_json('GET', base + '/api/v1/' + path, follow_redirects=False, **kwargs)
+        try:
+            return await request_json('GET', base + '/api/v1/' + path, follow_redirects=False, **kwargs)
+        except Exception:
+            # HTTP exception text may contain the Authorization header/token.
+            raise ValueError('Lighter history GET failed (details redacted)') from None
 
     totals: dict[int, Decimal] = {}
     for index, token in accounts.items():
