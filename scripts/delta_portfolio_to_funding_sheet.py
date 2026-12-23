@@ -47,6 +47,7 @@ EXCHANGE_TO_HEADER = {
     "variational:var-3c3b": "Var-3c3b",
     "gate": "Gate",
     "lighter:lighter-3c3b": "Lighter",
+    "lighter:lighter-3b32": "Lighter-3b32",
     "lighter-rh:robinhood": "Lighter-RH-3c3b",
     "lighter-rh:lighter-rh-44c3": "Lighter-RH-44c3",
     "mexc:mexc": "Mexc",
@@ -169,7 +170,7 @@ def build_plan(*, now: datetime | None = None) -> tuple[dict, list[str]]:
 
     header_values = service.spreadsheets().values().get(
         spreadsheetId=SPREADSHEET_ID,
-        range=f"'{title}'!A2:AL2",
+        range=f"'{title}'!A2:AZ2",
         valueRenderOption="FORMATTED_VALUE",
     ).execute().get("values", [[]])
     headers = header_values[0] if header_values else []
@@ -253,7 +254,7 @@ def apply_plan(plan: dict) -> None:
     row = int(plan["row"])
     header_values = service.spreadsheets().values().get(
         spreadsheetId=SPREADSHEET_ID,
-        range=f"'{title}'!A2:AL2",
+        range=f"'{title}'!A2:AZ2",
         valueRenderOption="FORMATTED_VALUE",
     ).execute().get("values", [[]])
     headers = header_values[0] if header_values else []

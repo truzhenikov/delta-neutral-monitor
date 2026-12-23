@@ -14,6 +14,7 @@ def test_extended_422007_has_dedicated_destination() -> None:
 
 def test_3b32_public_accounts_have_separate_destinations() -> None:
     assert exporter.EXCHANGE_TO_HEADER['hyperliquid:hl-3b32'] == 'HL-3b32'
+    assert exporter.EXCHANGE_TO_HEADER['lighter:lighter-3b32'] == 'Lighter-3b32'
     assert exporter.EXCHANGE_TO_HEADER['lighter-rh:lighter-rh-3b32'] == 'Lighter-RH-3b32'
     assert len(set(exporter.EXCHANGE_TO_HEADER.values())) == len(exporter.EXCHANGE_TO_HEADER)
 
