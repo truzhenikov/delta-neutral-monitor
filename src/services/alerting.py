@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, NamedTuple
 
 from src.core.schemas import StatusOut
+from src.core.liquidation_policy import is_fx_symbol, liquidation_breached, liquidation_threshold
 
 if TYPE_CHECKING:
     from src.services.credential_store import CredentialStore
@@ -92,9 +93,7 @@ class AlertingService:
                 else:
                     distance = (position.liquidation_price - position.mark_price) / position.mark_price * 100
                 # FX exception is symbol-specific across venues and both sides.
-                threshold = (1.0 if any(ccy in position.symbol.upper()
-                                        for ccy in ("EUR", "JPY", "GBP"))
-                             else min_liq_distance_pct)
+                threshold = liquidation_threshold(position.symbol, min_liq_distance_pct)
                 if distance >= threshold:
                     continue
                 key = f"urgent:liquidation:{position.exchange}:{position.symbol}:{position.side}"
@@ -184,7 +183,7 @@ class AlertingService:
 
     def _build_liq_distance_warnings(self, status: StatusOut, min_liq_distance_pct: float | None) -> list[str]:
         threshold = float(min_liq_distance_pct) if min_liq_distance_pct is not None else self._default_liq_threshold(status)
-        warnings: list[tuple[float, str]] = []
+        warnings: list[tuple[float, str, float]] = []
         for account in status.accounts:
             for position in account.positions:
                 if position.liquidation_price is None or position.mark_price <= 0:
@@ -193,18 +192,24 @@ class AlertingService:
                     dist = (position.mark_price - position.liquidation_price) / position.mark_price * 100
                 else:
                     dist = (position.liquidation_price - position.mark_price) / position.mark_price * 100
-                if dist <= threshold:
+                if liquidation_breached(position.symbol, dist, threshold):
                     context = f"{position.exchange} {position.symbol} ({position.side})"
-                    warnings.append((dist, context))
+                    warnings.append((dist, context, liquidation_threshold(position.symbol, threshold)))
         if warnings:
             return [
-                f"Min liquidation distance {dist:.2f}% <= threshold {threshold:.2f}% for {context}"
-                for dist, context in sorted(warnings, key=lambda item: item[0])
+                f"Min liquidation distance {dist:.2f}% <= threshold {effective:.2f}% for {context}"
+                for dist, context, effective in sorted(warnings, key=lambda item: item[0])
             ]
         fallback_warnings: list[str] = []
         for warning in status.risk.warnings:
             parsed_threshold = self._parse_liq_warning_threshold(warning)
             if parsed_threshold is None:
+                continue
+            # Old backend/cache warnings must not resurrect the generic FX threshold.
+            parsed = re.search(r"Min liquidation distance ([+-]?[0-9.]+)% .* for \S+ (\S+) \(", warning)
+            if parsed and is_fx_symbol(parsed[2]):
+                if liquidation_breached(parsed[2], float(parsed[1]), threshold):
+                    fallback_warnings.append(self._rewrite_liq_warning_threshold(warning, 1.0))
                 continue
             if status.risk.min_liq_distance_pct is not None and float(status.risk.min_liq_distance_pct) <= threshold:
                 fallback_warnings.append(self._rewrite_liq_warning_threshold(warning, threshold))

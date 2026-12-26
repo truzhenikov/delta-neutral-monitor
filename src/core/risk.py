@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from src.core.models import AccountSnapshot, RiskSnapshot, utc_now
+from src.core.liquidation_policy import liquidation_breached, liquidation_threshold
 
 
 class RiskEngine:
@@ -24,7 +25,7 @@ class RiskEngine:
         net_delta = sum(p.delta_usd for p in positions)
 
         liq_distances: list[tuple[float, str]] = []
-        liq_breaches: list[tuple[float, str]] = []
+        liq_breaches: list[tuple[float, str, float]] = []
         for p in positions:
             if p.liquidation_price is None or p.mark_price <= 0:
                 continue
@@ -34,8 +35,8 @@ class RiskEngine:
                 dist = (p.liquidation_price - p.mark_price) / p.mark_price * 100
             context = f"{p.exchange} {p.symbol} ({p.side})"
             liq_distances.append((dist, context))
-            if dist <= self.min_liq_distance_pct:
-                liq_breaches.append((dist, context))
+            if liquidation_breached(p.symbol, dist, self.min_liq_distance_pct):
+                liq_breaches.append((dist, context, liquidation_threshold(p.symbol, self.min_liq_distance_pct)))
 
         min_liq_dist = min((dist for dist, _ in liq_distances), default=None)
 
@@ -52,9 +53,9 @@ class RiskEngine:
             warnings.append(
                 f"Net delta {net_delta:.2f} USD exceeds threshold {self.max_abs_net_delta_usd:.2f}"
             )
-        for dist, context in sorted(liq_breaches, key=lambda item: item[0]):
+        for dist, context, threshold in sorted(liq_breaches, key=lambda item: item[0]):
             warnings.append(
-                f"Min liquidation distance {dist:.2f}% <= threshold {self.min_liq_distance_pct:.2f}% for {context}"
+                f"Min liquidation distance {dist:.2f}% <= threshold {threshold:.2f}% for {context}"
             )
 
         risk_level = "low"
