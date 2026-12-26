@@ -91,7 +91,11 @@ class AlertingService:
                     distance = (position.mark_price - position.liquidation_price) / position.mark_price * 100
                 else:
                     distance = (position.liquidation_price - position.mark_price) / position.mark_price * 100
-                if distance >= min_liq_distance_pct:
+                # FX exception is symbol-specific across venues and both sides.
+                threshold = (1.0 if any(ccy in position.symbol.upper()
+                                        for ccy in ("EUR", "JPY", "GBP"))
+                             else min_liq_distance_pct)
+                if distance >= threshold:
                     continue
                 key = f"urgent:liquidation:{position.exchange}:{position.symbol}:{position.side}"
                 if self._is_due(key, now):
@@ -101,7 +105,7 @@ class AlertingService:
                             text=(
                                 f"🚨 URGENT LIQUIDATION: {position.exchange} {position.symbol} "
                                 f"({position.side}) distance {distance:.2f}% is below "
-                                f"{min_liq_distance_pct:.2f}%"
+                                f"{threshold:.2f}%"
                             ),
                         )
                     )
