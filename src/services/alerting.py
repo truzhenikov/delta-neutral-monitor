@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, NamedTuple
 
 from src.core.schemas import StatusOut
-from src.core.liquidation_policy import is_fx_symbol, liquidation_breached, liquidation_threshold
+from src.core.liquidation_policy import fixed_liquidation_threshold, liquidation_breached, liquidation_threshold
 
 if TYPE_CHECKING:
     from src.services.credential_store import CredentialStore
@@ -92,7 +92,7 @@ class AlertingService:
                     distance = (position.mark_price - position.liquidation_price) / position.mark_price * 100
                 else:
                     distance = (position.liquidation_price - position.mark_price) / position.mark_price * 100
-                # FX exception is symbol-specific across venues and both sides.
+                # Fixed FX/XAU boundaries apply across venues and both sides.
                 threshold = liquidation_threshold(position.symbol, min_liq_distance_pct)
                 if distance >= threshold:
                     continue
@@ -205,11 +205,12 @@ class AlertingService:
             parsed_threshold = self._parse_liq_warning_threshold(warning)
             if parsed_threshold is None:
                 continue
-            # Old backend/cache warnings must not resurrect the generic FX threshold.
+            # Old backend/cache warnings must not resurrect generic FX/XAU thresholds.
             parsed = re.search(r"Min liquidation distance ([+-]?[0-9.]+)% .* for \S+ (\S+) \(", warning)
-            if parsed and is_fx_symbol(parsed[2]):
+            if parsed and fixed_liquidation_threshold(parsed[2]) is not None:
                 if liquidation_breached(parsed[2], float(parsed[1]), threshold):
-                    fallback_warnings.append(self._rewrite_liq_warning_threshold(warning, 1.0))
+                    effective = liquidation_threshold(parsed[2], threshold)
+                    fallback_warnings.append(self._rewrite_liq_warning_threshold(warning, effective))
                 continue
             if status.risk.min_liq_distance_pct is not None and float(status.risk.min_liq_distance_pct) <= threshold:
                 fallback_warnings.append(self._rewrite_liq_warning_threshold(warning, threshold))

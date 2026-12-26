@@ -23,7 +23,7 @@ def test_fx_critical_threshold(symbol, distance, expected, side):
         assert 'below 1.00%' in alerts[0].text
 
 
-@pytest.mark.parametrize('symbol', ['XAU', 'XAG', 'BTCUSD', 'VAR'])
+@pytest.mark.parametrize('symbol', ['XAG', 'BTCUSD', 'VAR'])
 def test_non_fx_critical_threshold_unchanged(symbol):
     status = build_status()
     status.risk.net_delta_usd = 0
@@ -77,9 +77,9 @@ def test_normal_fx_alerts_and_backend_risk(symbol, distance, expected, side):
 def test_normal_non_fx_threshold_stays_twelve_percent():
     status = build_status()
     pos = status.accounts[0].positions[0]
-    pos.symbol = 'XAU'
+    pos.symbol = 'XAG'
     pos.side = 'long'
     pos.mark_price = 100
     pos.liquidation_price = 96.17
     alerts = AlertingService(0).collect_pending_alerts(status)
-    assert any('threshold 12.00%' in x.text and 'XAU' in x.text for x in alerts)
+    assert any('threshold 12.00%' in x.text and 'XAG' in x.text for x in alerts)
