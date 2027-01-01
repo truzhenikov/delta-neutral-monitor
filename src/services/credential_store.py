@@ -147,6 +147,28 @@ class CredentialStore:
         entry = self._read_state()["exchanges"].get(normalized_exchange)
         return bool(entry and entry.get("enabled"))
 
+    def rename_exchange(self, exchange: str, new_exchange: str) -> None:
+        """Atomically relabel one profile without replacing credentials or enabled state.
+
+        Related history/cache references are managed by their owning services.
+        """
+        source = self.normalize_exchange_ref(exchange)
+        target = self.normalize_exchange_ref(new_exchange)
+        if self.get_base_exchange(source) != self.get_base_exchange(target):
+            raise ValueError("Cannot rename a profile across exchanges")
+        state = self._read_state()
+        entries = state["exchanges"]
+        if source not in entries:
+            raise ValueError(f"Profile does not exist: {source}")
+        if source == target:
+            return
+        if target in entries:
+            raise ValueError(f"Profile already exists: {target}")
+        entry = entries.pop(source)
+        entry["profile_name"] = self.get_profile_name(target)
+        entries[target] = entry
+        self._write_state(state)
+
     def remove_exchange(self, exchange: str) -> None:
         normalized_exchange = self.normalize_exchange_ref(exchange)
         state = self._read_state()

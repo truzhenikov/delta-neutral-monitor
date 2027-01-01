@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -141,6 +142,63 @@ def test_list_exchange_statuses_includes_profiled_entries(tmp_path: Path) -> Non
     assert statuses["hyperliquid:main"]["base_exchange"] == "hyperliquid"
     assert statuses["hyperliquid:main"]["profile_name"] == "main"
     assert statuses["hyperliquid:main"]["credentials"] == {"user_address": "*****", "dex": "xyz,cash"}
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_rename_exchange_preserves_credentials_and_enabled_state(tmp_path: Path, enabled: bool) -> None:
+    from src.services.credential_store import CredentialStore
+
+    store = CredentialStore(tmp_path / "exchanges.json")
+    old, new = "ondo:ondo-4119", "ondo:ondo-72e6"
+    credentials = {"api_key": "test-key", "api_secret": "test-secret"}
+    store.set_exchange_credentials(old, credentials)
+    store.set_exchange_enabled(old, enabled)
+    store.set_exchange_credentials("ondo:other", {"api_key": "other-key"})
+    before = store._read_state()
+    # Pin a distinct old timestamp: rapid atomic writes can share an fs clock tick.
+    os.utime(store.storage_path, ns=(1, 1))
+    revision = store.get_state_revision()
+
+    store.rename_exchange(old, new)
+
+    expected = before["exchanges"].pop(old)
+    expected["profile_name"] = "ondo-72e6"
+    before["exchanges"][new] = expected
+    assert store._read_state() == before
+    assert store.get_exchange_credentials(old) == {}
+    assert store.get_exchange_credentials(new) == credentials
+    assert store.is_exchange_enabled(new) is enabled
+    assert store.get_state_revision() != revision
+    assert store.storage_path.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.parametrize("old,new", [
+    ("ondo:missing", "ondo:new"),
+    ("ondo:source", "ondo:occupied"),
+    ("ondo:source", "qfex:new"),
+])
+def test_rename_exchange_rejects_unsafe_moves_without_writing(tmp_path: Path, old: str, new: str) -> None:
+    from src.services.credential_store import CredentialStore
+
+    store = CredentialStore(tmp_path / "exchanges.json")
+    store.set_exchange_credentials("ondo:source", {"api_key": "source-key"})
+    store.set_exchange_credentials("ondo:occupied", {"api_key": "occupied-key"})
+    before = store.storage_path.read_bytes()
+    revision = store.get_state_revision()
+    with pytest.raises(ValueError):
+        store.rename_exchange(old, new)
+    assert store.storage_path.read_bytes() == before
+    assert store.get_state_revision() == revision
+
+
+def test_rename_exchange_same_reference_is_noop(tmp_path: Path) -> None:
+    from src.services.credential_store import CredentialStore
+
+    store = CredentialStore(tmp_path / "exchanges.json")
+    store.set_exchange_credentials("ondo:source", {"api_key": "source-key"})
+    revision = store.get_state_revision()
+    store.rename_exchange("ondo:source", "ondo:source")
+    assert store.get_state_revision() == revision
 
 
 def test_credential_store_file_is_owner_only(tmp_path: Path) -> None:

@@ -55,7 +55,7 @@ EXCHANGE_TO_HEADER = {
     "nado:nado-44c3": "Nado-44c3",
     "ondo:ondo-3c3b": "Ondo",
     "ondo:ondo-44c3": "Ondo-44c3",
-    "ondo:ondo-4119": "Ondo-4119",
+    "ondo:ondo-72e6": "Ondo-72e6",
     "ondo:ondo-3b32": "Ondo-3b32",
     "phemex:phemex": "Phemex",
     "risex:risex-f504": "RiseX",
